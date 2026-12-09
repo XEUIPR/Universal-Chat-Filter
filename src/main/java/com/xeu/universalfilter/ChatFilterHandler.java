@@ -10,17 +10,15 @@ import net.minecraftforge.fml.loading.FMLEnvironment;
 @Mod.EventBusSubscriber(modid = "universalfilter")
 public class ChatFilterHandler {
 
-    @SubscribeEvent
-    public static void onServerChat(ServerChatEvent event) { 
-        String target = ModConfig.FILTER_TARGET.get().toUpperCase();
-        boolean isServerEnv = FMLEnvironment.dist.isDedicatedServer();
+    //Environment never changes at runtime, so resolve it once.
+    private static final boolean IS_DEDICATED_SERVER = FMLEnvironment.dist.isDedicatedServer();
 
+    @SubscribeEvent
+    public static void onServerChat(ServerChatEvent event) {
         //Skip chat filtering if config doesn't match current environment
-        if (target.equals("SERVER") && !isServerEnv) return;
-        if (target.equals("CLIENT") && isServerEnv) return;
+        if (!ModConfig.matchesEnvironment(IS_DEDICATED_SERVER)) return;
 
         String msg = event.getRawText(); //message sent in chat
-
 
         //Basic Filters
         for (String filter : ModConfig.BASIC_FILTERS.get()) {
@@ -31,17 +29,11 @@ public class ChatFilterHandler {
         }
 
         //Regex
-        if(Caches.getPrecompiledCaches() == null){}
-        else{
-            Pattern[] compiled = Caches.getPrecompiledCaches();
-
-            for(Pattern p : compiled){
-                if(p.matcher(msg).find()){
-                    event.setCanceled(true);
-                    return;
-                }
+        for (Pattern p : Caches.getCompiledPatterns()) {
+            if (p.matcher(msg).find()) {
+                event.setCanceled(true);
+                return;
             }
         }
-
     }
 }
